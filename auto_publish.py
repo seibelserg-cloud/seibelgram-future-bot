@@ -20,12 +20,47 @@ from zoneinfo import ZoneInfo
 import requests
 from PIL import Image
 from publish import gql, MUTATION, verify
-from reel_from_photo import build as build_reel
+from reel_from_photo import build as build_reel, ROTATION
 
 OUTPUT = Path("photo_output")
 ARCHIVE = Path("content")
 HOST = "https://raw.githubusercontent.com/seibelserg-cloud/seibelgram-future-bot/main/"
-STYLES = ("neon-pulse", "deep-motion", "glacier-drive")
+STYLES = ROTATION
+
+# Prefer an appropriate mood, but never let three car concepts constrain us
+# to three soundtracks. Exclude all recorded choices in the last 30 days.
+def select_soundtrack(day, concept):
+    today = dt.date.fromisoformat(day)
+    recent, last_families = set(), set()
+    for delta in range(1,31):
+        past = today-dt.timedelta(days=delta)
+        for previous in (ARCHIVE / past.isoformat()).glob("slot-*/reservation.json"):
+            try:
+                style = json.loads(previous.read_text(encoding="utf8")).get("soundtrack_style")
+            except (OSError, ValueError):
+                continue
+            if style in STYLES:
+                recent.add(style)
+                if delta <= 3:
+                    last_families.add(style.rsplit("-",1)[0])
+    available = [s for s in STYLES if s not in recent]
+    if not available:
+        raise RuntimeError("No unused original soundtrack available")
+    fresh = [s for s in available if s.rsplit("-",1)[0] not in last_families]
+    if fresh:
+        available = fresh
+    moods = {
+        "MONOLITH": {"industrial","cinematic","melodic-techno","ambient","future-garage"},
+        "AERO BEAST": {"liquid-breaks","percussive-club","electro-funk","industrial","synthwave"},
+        "SPACE LIMO": {"deep-house","downtempo","minimal-piano","ambient","cinematic","synthwave"},
+    }
+    preferred = moods.get(str(concept).upper(), set())
+    # A preference rather than a fixed genre restriction: every style is eligible.
+    def score(s):
+        random_score = int.from_bytes(hashlib.sha256(f"{day}:{concept}:{s}".encode()).digest()[:8],"big") / 2**64
+        return random_score + (.22 if s.rsplit("-",1)[0] in preferred else 0)
+    return max(available,key=score)
+
 
 
 def directory(day, slot):
@@ -145,7 +180,7 @@ def prepare(day, slot):
     # Keep the generated source image to prevent exact repeat posts.
     shutil.copyfile(source, folder / "approved-source.jpg")
     media = folder / "future-reel.mp4"
-    style = STYLES[(dt.date.fromisoformat(day).toordinal() + slot) % len(STYLES)]
+    style = select_soundtrack(day, image["concept"])
     build_reel(portrait, media, style)
     if not media.is_file() or media.stat().st_size < 30_000:
         raise RuntimeError("Video encoder failed to produce a valid MP4")
@@ -166,6 +201,7 @@ def prepare(day, slot):
         "scheduled_for_utc": due_at.isoformat(),
         "ai_generated": True,
         "original_synth_audio": True,
+        "soundtrack_style": style,
         "visual_qa_required": False,
     }
     (folder / "reservation.json").write_text(
