@@ -19,45 +19,129 @@ RATE=22050
 WIDTH=720
 HEIGHT=1280
 
-STYLES={
-    "neon-pulse":{"bpm":114,"root":110.0,"notes":[0,3,7,10],"pulse":0.16},
-    "deep-motion":{"bpm":104,"root":82.407,"notes":[0,5,7,12],"pulse":0.21},
-    "glacier-drive":{"bpm":96,"root":123.47,"notes":[0,4,7,11],"pulse":0.13}
+# Distinct rhythmic arrangements, instrumentation and harmonic vocabulary.
+# All audio is original procedural synthesis, with no external recordings.
+import random
+
+PROFILES = {
+    # BPM, progression, lead timbre, beat pattern, bass pattern, lead density
+    "melodic-techno": (126, [0,5,3,7], "pluck", "four", "off", 2),
+    "liquid-breaks": (174, [0,3,8,5], "keys", "break", "rolling", 2),
+    "deep-house": (120, [0,5,8,3], "keys", "four", "sync", 2),
+    "synthwave": (108, [0,8,3,10], "saw", "back", "rolling", 2),
+    "cinematic": (82, [0,8,5,7], "strings", "sparse", "long", 1),
+    "ambient": (68, [0,5,9,7], "bell", "none", "long", 1),
+    "industrial": (138, [0,1,6,3], "saw", "four", "sync", 4),
+    "future-garage": (132, [0,3,10,5], "bell", "garage", "sync", 2),
+    "electro-funk": (112, [0,7,5,10], "pluck", "back", "sync", 4),
+    "downtempo": (88, [0,5,3,8], "keys", "half", "long", 2),
+    "minimal-piano": (76, [0,7,9,5], "keys", "none", "long", 2),
+    "percussive-club": (146, [0,2,7,5], "bell", "garage", "off", 4),
 }
+STYLES = {f"{family}-{v+1}": (family, v) for family in PROFILES for v in range(4)}
+# Backward-compatible names for existing offline commands.
+STYLES.update({"neon-pulse": ("melodic-techno",0),
+               "deep-motion": ("deep-house",0),
+               "glacier-drive": ("ambient",0)})
+ROTATION = tuple(k for k in STYLES if k.rsplit("-",1)[-1].isdigit())
 
 def original_soundtrack(path,style="neon-pulse",seconds=DURATION):
-    """Deterministic original non-sampled soundtrack with tonal pad, sub pulses and hi-hats."""
-    if style not in STYLES:raise ValueError("Unknown soundtrack style")
-    a=STYLES[style]
-    bpm=a["bpm"];period=60.0/bpm;root=a["root"]
-    chord=[root*(2**(n/12)) for n in a["notes"]]
-    samples=array("h")
-    # deterministic percussive micro-noise (not copied recorded audio)
-    noise=0xAC451
-    for i in range(int(seconds*RATE)):
-        t=i/RATE
-        envelope=min(1.0,t/.42,max(0.0,(seconds-t)/.75))
-        # transparent evolving 4-note synth pad
-        pad=sum(math.sin(2*math.pi*f*t + .065*math.sin(2*math.pi*.18*t))*0.17
-                for f in chord)
-        pad += .09*math.sin(2*math.pi*root*.5*t)
-        # soft bass throb at beats
-        phase=t%period
-        beat_env=math.exp(-phase*11)
-        kick=.34*beat_env*math.sin(2*math.pi*55*t-19*math.exp(-phase*32))
-        # high frequency tick pulses on offbeats
-        hat_phase=(t+period/2)%period
-        hat_env=math.exp(-hat_phase*65)
-        noise=(noise*1664525+1013904223)&0xFFFFFFFF
-        white=((noise>>16)/32768)-1
-        tick=.055*hat_env*white
-        # light 4-step arpeggio in original modal chord
-        note_index=int(t/(period/2))%4
-        arpf=chord[note_index]*2
-        arp_env=math.exp(-(t%(period/2))*10)
-        arp=.13*arp_env*math.sin(2*math.pi*arpf*t)
-        output=(pad*a["pulse"]/.16+kick+tick+arp)*envelope
-        samples.append(int(max(-.96,min(.96,output))*23000))
+    """Render a distinct original arrangement with independent musical voices."""
+    family, variant = STYLES[style] if style in STYLES else (None,None)
+    if family is None:
+        raise ValueError("Unknown soundtrack style")
+    bpm, progression, timbre, rhythm, bass, density = PROFILES[family]
+    rng = random.Random(f"{family}:{variant}")
+    bpm += [-4,0,3,6][variant]
+    beat = 60.0/bpm
+    root = 55.0 * 2**(rng.choice([0,2,3,5,7,9])/12)
+    mode = [0,2,3,5,7,8,10] if family not in ("deep-house","ambient","minimal-piano","electro-funk") else [0,2,4,5,7,9,11]
+    progression = progression[variant%len(progression):]+progression[:variant%len(progression)]
+    motif = [rng.choice([0,2,4,5,6,7,9]) for _ in range(8)]
+    n = int(seconds*RATE)
+    mix = [0.0]*n
+    tau = 2*math.pi
+
+    def tone(start, duration, freq, gain, voice):
+        start_i = int(start*RATE)
+        length = min(int(duration*RATE), n-start_i)
+        if length <= 0:
+            return
+        phase = rng.random()*tau
+        for i in range(length):
+            t = i/RATE
+            p = tau*freq*t+phase
+            if voice == "strings":
+                env = min(1,t/.24)*min(1,max(0,(duration-t)/.32))
+                x = .65*math.sin(p)+.22*math.sin(2*p+.15*math.sin(t*5))+.13*math.sin(3*p)
+            elif voice == "saw":
+                env = min(1,t/.02)*math.exp(-t*2)*min(1,max(0,(duration-t)/.07))
+                x = sum(math.sin(h*p)/h for h in range(1,6))*.55
+            elif voice == "bell":
+                env = min(1,t/.006)*math.exp(-t*5)*min(1,max(0,(duration-t)/.06))
+                x = .72*math.sin(p)+.22*math.sin(2.01*p)+.09*math.sin(3.83*p)
+            elif voice == "keys":
+                env = min(1,t/.008)*math.exp(-t*3)*min(1,max(0,(duration-t)/.08))
+                x = .75*math.sin(p)+.25*math.sin(2*p)+.11*math.sin(3*p)
+            elif voice == "bass":
+                env = min(1,t/.015)*min(1,max(0,(duration-t)/.07))
+                x = .85*math.sin(p)+.15*math.sin(2*p)
+            else:
+                env = min(1,t/.006)*math.exp(-t*8)*min(1,max(0,(duration-t)/.04))
+                x = .68*math.sin(p)+.22*math.sin(2*p)+.10*math.sin(4*p)
+            mix[start_i+i] += gain*env*x
+
+    def drum(start, kind, gain):
+        start_i = int(start*RATE)
+        length = min(int((.23 if kind=="kick" else .13)*RATE),n-start_i)
+        previous = 0.0
+        for i in range(max(0,length)):
+            t = i/RATE
+            if kind=="kick":
+                x = math.sin(tau*(49*t+2.6*(1-math.exp(-t*42))))*math.exp(-t*19)
+            else:
+                white = rng.uniform(-1,1)
+                high = white-previous
+                previous = white
+                x = (high*.48+(.22*math.sin(tau*175*t) if kind=="snare" else 0))*math.exp(-t*(28 if kind=="snare" else 90))
+            mix[start_i+i] += gain*x
+
+    patterns = {
+        "four": ([0,1,2,3],[1,3],[.5,1.5,2.5,3.5]),
+        "break": ([0,.75,2.5],[1,3],[0,.5,1.5,2,2.75,3.5]),
+        "back": ([0,2,2.75],[1,3],[.5,1.5,2.5,3.5]),
+        "garage": ([0,1.75,2.5],[1,3],[.5,1.25,2.75,3.5]),
+        "half": ([0,2.5],[2],[.5,1.5,3.5]),
+        "sparse": ([0],[],[]), "none": ([],[],[]),
+    }
+    bars = int(math.ceil(seconds/(4*beat)))
+    for bar in range(bars):
+        start = bar*4*beat
+        chord = progression[bar%len(progression)]
+        base = root*2**(chord/12)
+        third = 3 if mode[2]==3 else 4
+        if family in ("cinematic","ambient","minimal-piano","liquid-breaks","synthwave","downtempo"):
+            for interval in [0,third,7,10 if mode[2]==3 else 11]:
+                tone(start, min(4*beat+.15,seconds-start),base*2*2**(interval/12),.065,"strings")
+        kicks,snares,hats = patterns[rhythm]
+        for offset in kicks: drum(start+offset*beat,"kick",.30)
+        for offset in snares: drum(start+offset*beat,"snare",.16)
+        for offset in hats: drum(start+offset*beat,"hat",.09)
+        offsets = {"off":[.5,1.5,2.5,3.5],"rolling":[0,.5,1,1.5,2,2.5,3,3.5],
+                   "sync":[0,.75,1.5,2.5,3.25],"long":[0,2]}[bass]
+        for index, offset in enumerate(offsets):
+            tone(start+offset*beat,beat*(1.8 if bass=="long" else .36),
+                 base*2**((7 if index%4==3 and bass!="long" else 0)/12),.19,"bass")
+        for step in range(4*density):
+            if (step+variant+bar)%5==4: continue
+            degree=motif[(step+bar*3)%len(motif)]
+            interval=mode[degree%7]+12*(degree//7)
+            f=base*4*2**(interval/12)
+            tone(start+step*beat/density,beat/density*(1.25 if timbre=="strings" else .85),f,.105,timbre)
+    peak=max((abs(x) for x in mix),default=1) or 1
+    gain=min(1.7,.85/peak)
+    samples=array("h",(int(max(-.95,min(.95,x*gain*min(1,i/(RATE*.12),max(0,(n-i)/(RATE*.28)))))*32767)
+                        for i,x in enumerate(mix)))
     p=Path(path);p.parent.mkdir(parents=True,exist_ok=True)
     with wave.open(str(p),"wb") as f:
         f.setnchannels(1);f.setsampwidth(2);f.setframerate(RATE);f.writeframes(samples.tobytes())
