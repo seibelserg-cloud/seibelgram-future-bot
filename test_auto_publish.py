@@ -58,6 +58,7 @@ class PublishFirstTests(unittest.TestCase):
         self.assertEqual(result["state"], "ready")
         claim = json.loads((ap.directory(self.DAY, 1) / "reservation.json").read_text())
         self.assertEqual(claim["visual_qa_required"], False)
+        self.assertIn(claim["soundtrack_style"], ap.STYLES)
 
     def test_negative_ai_review_does_not_block_publishing(self):
         (ap.OUTPUT / "qa-report.json").write_text(json.dumps({
@@ -175,6 +176,44 @@ class PublishFirstTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "receipt"):
                 ap.post(self.DAY, 1)
             self.assertEqual(api.call_count, 1)
+
+    def test_soundtrack_rotation_avoids_repeats(self):
+        import datetime as dt
+        date = dt.date(2099, 2, 1)
+        history = []
+        families = []
+        for i in range(60):
+            day = (date+dt.timedelta(days=i)).isoformat()
+            style = ap.select_soundtrack(day, "MONOLITH")
+            self.assertNotIn(style, history[-30:])
+            family = style.rsplit("-",1)[0]
+            self.assertNotIn(family, families[-3:])
+            self.assertEqual(style, ap.select_soundtrack(day, "MONOLITH"))
+            folder = ap.directory(day,1)
+            folder.mkdir(parents=True)
+            (folder/"reservation.json").write_text(json.dumps({"soundtrack_style": style}))
+            history.append(style)
+            families.append(family)
+        self.assertGreaterEqual(len(set(history)),31)
+        self.assertGreaterEqual(len(set(families)),8)
+
+    def test_music_profiles_render_distinct_audible_pcm(self):
+        import hashlib
+        import wave
+        from array import array
+        from reel_from_photo import ROTATION, original_soundtrack, RATE
+        self.assertEqual(len(ROTATION),48)
+        fingerprints = set()
+        for style in ROTATION:
+            p = Path("music-test.wav")
+            original_soundtrack(p,style,seconds=.6)
+            with wave.open(str(p)) as f:
+                self.assertEqual(f.getnframes(),int(.6*RATE))
+                pcm = f.readframes(f.getnframes())
+            samples = array("h",pcm)
+            self.assertGreater(max(abs(v) for v in samples),1000)
+            fingerprints.add(hashlib.sha256(pcm).hexdigest())
+        self.assertEqual(len(fingerprints),len(ROTATION))
 
     def test_dst_berlin_time_target(self):
         self.assertEqual(ap.target_time("2026-11-16", 1).strftime("%H:%M"), "11:30")
