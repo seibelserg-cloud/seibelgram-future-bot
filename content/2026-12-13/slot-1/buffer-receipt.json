@@ -1,0 +1,8 @@
+{
+  "slot": "2026-12-13-slot-1",
+  "video_sha256": "f912fb560591197ba817d912e6c965e61daaaf2d038b63d34e03e4a9a9468f04",
+  "status": "BUFFER_ACCEPTED",
+  "no_automatic_retry": true,
+  "buffer_post_id": "6b1594b9d2f760b73386e910",
+  "buffer_status": "scheduled"
+}
