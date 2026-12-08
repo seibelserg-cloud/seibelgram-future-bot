@@ -1,0 +1,19 @@
+{
+  "unique_slot": "2026-12-15-slot-1",
+  "date": "2026-12-15",
+  "slot": 1,
+  "channel": "tiktok/@seibelgram",
+  "state": "RESERVED_BEFORE_BUFFER_ATTEMPT",
+  "automatic_retries": false,
+  "source_photo": "car-1.jpg",
+  "source_image_sha256": "b12026e89552e768b941e235fa5a307584ffc00a802867e19b93ca58164e5658",
+  "archived_source": "approved-source.jpg",
+  "video_sha256": "54b3881343d6574f6ef0631a1dcfd2fed45cacb4f5cf21b4cae6534cec6a81ce",
+  "video": "future-reel.mp4",
+  "caption": "Future / Impossible: SPACE LIMO. Would you drive it? ⚡ AI-generated concept car. #FutureCars #AIConcept #Seibelgram",
+  "scheduled_for_utc": "2026-12-15T11:30:00+00:00",
+  "ai_generated": true,
+  "original_synth_audio": true,
+  "soundtrack_style": "cinematic-2",
+  "visual_qa_required": false
+}
