@@ -1,0 +1,19 @@
+{
+  "unique_slot": "2026-12-17-slot-1",
+  "date": "2026-12-17",
+  "slot": 1,
+  "channel": "tiktok/@seibelgram",
+  "state": "RESERVED_BEFORE_BUFFER_ATTEMPT",
+  "automatic_retries": false,
+  "source_photo": "car-1.jpg",
+  "source_image_sha256": "800c43d5f59aa10ec53e66e18632dbb1918f5d3362a0c5884cf8caeb5a94438f",
+  "archived_source": "approved-source.jpg",
+  "video_sha256": "cc1ea0f79c5fcaa161ea3a0194dd1ce6df6be2f96de80fa572ac707bfb95b997",
+  "video": "future-reel.mp4",
+  "caption": "Future / Impossible: MONOLITH. Would you drive it? ⚡ AI-generated concept car. #FutureCars #AIConcept #Seibelgram",
+  "scheduled_for_utc": "2026-12-17T11:30:00+00:00",
+  "ai_generated": true,
+  "original_synth_audio": true,
+  "soundtrack_style": "future-garage-1",
+  "visual_qa_required": false
+}
