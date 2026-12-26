@@ -1,0 +1,19 @@
+{
+  "unique_slot": "2027-01-02-slot-1",
+  "date": "2027-01-02",
+  "slot": 1,
+  "channel": "tiktok/@seibelgram",
+  "state": "RESERVED_BEFORE_BUFFER_ATTEMPT",
+  "automatic_retries": false,
+  "source_photo": "car-1.jpg",
+  "source_image_sha256": "68b5981a75419eb4b1ec637d00b504498ea4ee974711c933bebfd82ce0fd40f1",
+  "archived_source": "approved-source.jpg",
+  "video_sha256": "30e558025b874a254043ff3b5eb70229c6ffb8db8434860a9b260f0713afa381",
+  "video": "future-reel.mp4",
+  "caption": "Future / Impossible: AERO BEAST. Would you drive it? ⚡ AI-generated concept car. #FutureCars #AIConcept #Seibelgram",
+  "scheduled_for_utc": "2027-01-02T11:30:00+00:00",
+  "ai_generated": true,
+  "original_synth_audio": true,
+  "soundtrack_style": "industrial-3",
+  "visual_qa_required": false
+}
